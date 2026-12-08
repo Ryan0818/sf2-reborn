@@ -1,0 +1,22 @@
+{
+  "name": "sf2-reborn",
+  "version": "1.0.0",
+  "description": "SF2 Reborn — High-fidelity 3D Browser Multiplayer Tactical FPS tribute to Special Force 2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "peerjs": "^1.5.5",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}
