@@ -167,7 +167,7 @@ export function stepPlayerPhysics(
         if (!bestTile || tileTop > bestTile.y) {
           bestTile = tile;
         }
-      } else if (player.vy > 0 && prevY + height <= tileBot + 0.25 && player.y + height >= tileBot) {
+      } else if (player.vy > 0 && player.vy <= 14 && prevY + height <= tileBot + 0.25 && player.y + height >= tileBot) {
         player.y = tileBot - height;
         player.vy = 0;
       }
@@ -189,8 +189,8 @@ export function stepPlayerPhysics(
       const distSq = dx * dx + dz * dz;
       if (distSq <= 2.25 * 2.25 && prevY >= pad.y - 0.8 && player.y <= pad.y + 0.95) {
         player.y = pad.y + 0.35;
-        // High launch velocity adjusted gently with gravity so player vaults right back to Mid/Top tier!
-        player.vy = 32.5 * Math.sqrt(Math.max(0.45, gravityMult));
+        // High launch velocity adjusted gently with gravity so player vaults all the way back to Top (Y=16), Mid (Y=8), or Bottom (Y=0) tier!
+        player.vy = 35.5 * Math.sqrt(Math.max(0.45, gravityMult));
         grounded = false;
         bouncedPadId = pad.id;
         break;
