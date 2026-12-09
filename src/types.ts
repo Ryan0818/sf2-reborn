@@ -58,10 +58,10 @@ export interface LoadoutConfig {
 export interface GameRules {
   mode: GameModeId;
   map: MapId;
-  roundWinTarget: number; // 5 / 7 / 10 for round modes
-  tdmKillTarget: number; // 20 / 30 / 50 for TDM/Sniper/Knife
-  roundDurationSec: number; // 90s glass, 120s blast
-  tdmDurationSec: number; // 600s
+  roundWinTarget: number; // 5 / 6 / 7 / 8 / 9 / 10 for round modes (official SF2)
+  tdmKillTarget: number; // 20 / 30 / 40 / 50 for TDM/Sniper/Knife
+  roundDurationSec: number; // 150s (2:30 official SF2 Glass & Blasting)
+  tdmDurationSec: number; // 600s (10 min official SF2)
   alphaBots: number; // 0..5
   bravoBots: number; // 0..5
   botDifficulty: BotDifficulty;
@@ -71,6 +71,8 @@ export interface GameRules {
   glassHp: number; // 10..150
   mysteryBoxIntervalSec: number; // 4..25
   headshotOnly: boolean;
+  hardcoreMode: boolean; // Official SF2 Hardcore variant (no crosshair + 1-hit kill)
+  blastHalftimeSwap: boolean; // Official SF2 Blasting halftime attack/defense swap
   infiniteGrenades: boolean;
   infiniteAmmo: boolean;
   glassAllowAllWeapons: boolean;
@@ -82,7 +84,7 @@ export const DEFAULT_RULES: GameRules = {
   map: 'glass_world',
   roundWinTarget: 5,
   tdmKillTarget: 30,
-  roundDurationSec: 90,
+  roundDurationSec: 150,
   tdmDurationSec: 600,
   alphaBots: 2,
   bravoBots: 3,
@@ -93,6 +95,8 @@ export const DEFAULT_RULES: GameRules = {
   glassHp: 40,
   mysteryBoxIntervalSec: 11,
   headshotOnly: false,
+  hardcoreMode: false,
+  blastHalftimeSwap: true,
   infiniteGrenades: false,
   infiniteAmmo: false,
   glassAllowAllWeapons: false,
@@ -271,6 +275,10 @@ export interface BouncePadState {
 
 export interface BombState {
   planted: boolean;
+  dropped: boolean;
+  dropX: number;
+  dropY: number;
+  dropZ: number;
   site: 'A' | 'B' | null;
   x: number;
   y: number;
@@ -289,6 +297,7 @@ export interface BombState {
 export interface MatchState {
   phase: 'lobby' | 'countdown' | 'playing' | 'round_end' | 'match_end';
   roundNumber: number;
+  halftimeSwapped: boolean;
   alphaScore: number;
   bravoScore: number;
   phaseEndsAt: number; // ms

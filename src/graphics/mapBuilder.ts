@@ -521,13 +521,19 @@ export function updateMapVisuals(
     }
   }
 
-  // Update Planted C4 visual + blinking LED
-  built.c4Mesh.visible = bomb.planted && !bomb.exploded;
-  if (built.c4Mesh.visible) {
+  // Update Planted OR Dropped C4 visual + blinking LED
+  const showPlanted = bomb.planted && !bomb.exploded;
+  const showDropped = bomb.dropped && !bomb.planted;
+  built.c4Mesh.visible = showPlanted || showDropped;
+  if (showPlanted) {
     built.c4Mesh.position.set(bomb.x, bomb.y, bomb.z);
     const remSec = Math.max(0.1, (bomb.explodeAt - Date.now()) / 1000);
     const blinkHz = remSec < 5 ? 12 : remSec < 12 ? 6 : 2.5;
     const on = Math.sin(timeSec * Math.PI * 2 * blinkHz) > 0;
     built.c4LedMat.color.setHex(on ? 0xff1e2d : 0x330508);
+  } else if (showDropped) {
+    built.c4Mesh.position.set(bomb.dropX, bomb.dropY + 0.05, bomb.dropZ);
+    const on = Math.sin(timeSec * 8) > 0;
+    built.c4LedMat.color.setHex(on ? 0xf59e0b : 0x78350f);
   }
 }

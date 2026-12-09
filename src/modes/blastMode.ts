@@ -6,7 +6,7 @@ export const BLAST_MODE: ModeDef = {
   name: 'Blast Mode',
   zhName: '經典爆破模式',
   shortTag: 'BLAST',
-  description: '回合制戰術攻防！紅隊進攻於 A / B 爆破點按住 E 安裝 C4（3 秒安裝、35 秒引爆），藍隊防守並按住 E 拆除（4 秒拆除）！',
+  description: '原廠規則還原爆破模式！每回合 2:30，紅隊於 A / B 點按住 E 安裝 C4（3 秒安裝、30 秒引爆，帶包陣亡會掉落原地供隊友拾取），藍隊按住 E 拆除（7 秒），支援半場攻守互換！',
   defaultMap: 'desert_camp',
   isRoundBased: true,
   allowRespawn: false,

@@ -67,16 +67,20 @@ export class AdminPanelUI {
                 </select>
               </label>
               <label class="field-row">
-                <span>回合勝場目標</span>
+                <span>回合勝場目標（原廠 5~10 勝）</span>
                 <select id="adm-round-target" ${dis}>
-                  ${[5, 7, 10].map((v) => `<option value="${v}" ${v === r.roundWinTarget ? 'selected' : ''}>先搶 ${v} 勝</option>`).join('')}
+                  ${[5, 6, 7, 8, 9, 10].map((v) => `<option value="${v}" ${v === r.roundWinTarget ? 'selected' : ''}>先搶 ${v} 勝</option>`).join('')}
                 </select>
               </label>
               <label class="field-row">
                 <span>死鬥／狙擊目標擊殺</span>
                 <select id="adm-tdm-target" ${dis}>
-                  ${[20, 30, 50].map((v) => `<option value="${v}" ${v === r.tdmKillTarget ? 'selected' : ''}>${v} 殺</option>`).join('')}
+                  ${[20, 30, 40, 50].map((v) => `<option value="${v}" ${v === r.tdmKillTarget ? 'selected' : ''}>${v} 殺 (${v * 100} 分)</option>`).join('')}
                 </select>
+              </label>
+              <label class="slider-row">
+                <span>每回合限時（原廠 150 秒 = 2:30）：<b>${r.roundDurationSec} 秒</b></span>
+                <input type="range" id="adm-round-dur" min="60" max="180" step="10" value="${r.roundDurationSec}" ${dis} />
               </label>
 
               <div class="admin-btn-row">
@@ -135,7 +139,15 @@ export class AdminPanelUI {
             </section>
 
             <section class="admin-sec">
-              <h3>娛樂規則與 100% 免費全解鎖</h3>
+              <h3>原廠硬派／娛樂規則與 100% 免費全解鎖</h3>
+              <label class="toggle-row">
+                <input type="checkbox" id="adm-hardcore" ${r.hardcoreMode ? 'checked' : ''} ${dis} />
+                <span>SF2 原廠 Hardcore 硬派模式（隱藏準心＋一槍斃命）</span>
+              </label>
+              <label class="toggle-row">
+                <input type="checkbox" id="adm-blast-half" ${r.blastHalftimeSwap ? 'checked' : ''} ${dis} />
+                <span>爆破模式半場自動攻守互換</span>
+              </label>
               <label class="toggle-row">
                 <input type="checkbox" id="adm-hs-only" ${r.headshotOnly ? 'checked' : ''} ${dis} />
                 <span>爆頭限定模式（僅爆頭造成傷害）</span>
@@ -181,6 +193,15 @@ export class AdminPanelUI {
     });
     this.root.querySelector('#adm-tdm-target')?.addEventListener('change', (e) => {
       apply({ tdmKillTarget: Number((e.target as HTMLSelectElement).value) });
+    });
+    this.root.querySelector('#adm-round-dur')?.addEventListener('input', (e) => {
+      apply({ roundDurationSec: Number((e.target as HTMLInputElement).value) });
+    });
+    this.root.querySelector('#adm-hardcore')?.addEventListener('change', (e) => {
+      apply({ hardcoreMode: (e.target as HTMLInputElement).checked });
+    });
+    this.root.querySelector('#adm-blast-half')?.addEventListener('change', (e) => {
+      apply({ blastHalftimeSwap: (e.target as HTMLInputElement).checked });
     });
     this.root.querySelector('#adm-alpha-bots')?.addEventListener('input', (e) => {
       apply({ alphaBots: Number((e.target as HTMLInputElement).value) });

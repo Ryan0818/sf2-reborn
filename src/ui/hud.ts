@@ -385,12 +385,12 @@ export class HudUI {
       })
       .join('');
 
-    // Crosshair & Sniper Mil-Dot Scope Overlay!
+    // Crosshair & Sniper Mil-Dot Scope Overlay! (Hidden crosshair in official SF2 Hardcore Mode!)
     const scopeEl = this.root.querySelector('#hud-sniper-scope') as HTMLElement;
     const chEl = this.root.querySelector('#hud-crosshair') as HTMLElement;
     const showScope = lp.alive && eng.controller.isScoped && w.hasScope;
     scopeEl.classList.toggle('hidden', !showScope);
-    chEl.classList.toggle('hidden', !lp.alive || showScope);
+    chEl.classList.toggle('hidden', !lp.alive || showScope || eng.rules.hardcoreMode);
 
     if (showScope) {
       const ring = this.root.querySelector('#hud-scope-ring') as HTMLElement;
@@ -459,7 +459,7 @@ export class HudUI {
         kcEl.innerHTML = `
           <div class="kc-badge">${renderRankBadgeSvg(ev.killerRank ?? 0, 38)}</div>
           <div class="kc-main">
-            <div class="kc-label">擊殺者特寫 · KILLCAM</div>
+            <div class="kc-label">擊殺者特寫 · KILLCAM（按 F 跳過）</div>
             <div class="kc-name">${ev.killerName} <span class="kc-char">(${charName})</span></div>
             <div class="kc-weapon" style="color:${skin.killfeedColor}">${wName} · [${skin.zhName}]</div>
           </div>
@@ -598,7 +598,7 @@ export class HudUI {
       return [cx + rx * scale, cy + rz * scale];
     };
 
-    // Bomb sites A / B
+    // Bomb sites A / B + Dropped or Planted C4 beacon!
     if (getModeDef(this.engine.rules.mode).usesBomb && this.engine.currentMap.bombSites) {
       ctx.font = '700 10px Rajdhani';
       ctx.textAlign = 'center';
@@ -607,6 +607,16 @@ export class HudUI {
         if (Math.hypot(rx - cx, ry - cy) < cx - 8) {
           ctx.fillStyle = '#fb923c';
           ctx.fillText(s.id, rx, ry + 3);
+        }
+      }
+      const bomb = this.engine.match.bomb;
+      if ((bomb.dropped && !bomb.planted) || (bomb.planted && !bomb.exploded)) {
+        const bx = bomb.planted ? bomb.x : bomb.dropX;
+        const bz = bomb.planted ? bomb.z : bomb.dropZ;
+        const [rx, ry] = toRadar(bx, bz);
+        if (Math.hypot(rx - cx, ry - cy) < cx - 8) {
+          ctx.fillStyle = bomb.planted ? '#ff2e4c' : '#facc15';
+          ctx.fillText('C4', rx, ry + 3);
         }
       }
     }
@@ -652,21 +662,23 @@ export class HudUI {
         <div class="sb-col sb-col-${team}">
           <div class="sb-col-head">${title} — <span>${team === 'alpha' ? this.engine.match.alphaScore : this.engine.match.bravoScore}</span></div>
           <table>
-            <thead><tr><th>軍階 / 隊員</th><th>K</th><th>D</th><th>HS</th><th>墜落</th><th>踩頭</th><th>Ping</th></tr></thead>
+            <thead><tr><th>軍階 / 隊員</th><th>積分</th><th>K</th><th>D</th><th>HS</th><th>墜落</th><th>踩頭</th><th>Ping</th></tr></thead>
             <tbody>
               ${list
-                .map(
-                  (p) => `
+                .map((p) => {
+                  const pts = p.stats.kills * 100 + p.stats.headshots * 20 + p.stats.stompKills * 30 + p.stats.plants * 50 + p.stats.defuses * 80;
+                  return `
                 <tr class="${p.alive ? '' : 'dead-row'}">
                   <td class="sb-player-cell">${renderRankBadgeSvg(p.rankIndex, 18)} ${p.name}</td>
+                  <td>${pts}</td>
                   <td>${p.stats.kills}</td>
                   <td>${p.stats.deaths}</td>
                   <td>${p.stats.headshots}</td>
                   <td>${p.stats.glassFallKills}</td>
                   <td>${p.stats.stompKills}</td>
                   <td>${p.isBot ? 'AI' : `${p.pingMs}ms`}</td>
-                </tr>`
-                )
+                </tr>`;
+                })
                 .join('')}
             </tbody>
           </table>

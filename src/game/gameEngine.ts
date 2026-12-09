@@ -58,6 +58,10 @@ interface InterpTarget {
 function emptyBomb(): BombState {
   return {
     planted: false,
+    dropped: false,
+    dropX: 0,
+    dropY: 0,
+    dropZ: 0,
     site: null,
     x: 0,
     y: 0,
@@ -104,6 +108,7 @@ export class GameEngine {
   public match: MatchState = {
     phase: 'lobby',
     roundNumber: 0,
+    halftimeSwapped: false,
     alphaScore: 0,
     bravoScore: 0,
     phaseEndsAt: 0,
@@ -621,6 +626,7 @@ export class GameEngine {
     this.match = {
       phase: 'countdown',
       roundNumber: 0,
+      halftimeSwapped: false,
       alphaScore: 0,
       bravoScore: 0,
       phaseEndsAt: Date.now() + 3000,
@@ -922,10 +928,25 @@ export class GameEngine {
               : hit.hitZone === 'torso'
               ? w.damageTorso
               : w.damageLimb;
-          if (w.category === 'melee' && intent.heavyMelee && w.meleeHeavyDamage) {
-            dmg = w.meleeHeavyDamage;
+          if (w.category === 'melee') {
+            if (intent.heavyMelee && w.meleeHeavyDamage) {
+              dmg = w.meleeHeavyDamage;
+            }
+            // Authentic SF2 Melee Backstab: striking enemy from behind is an instant kill!
+            const vFwdX = -Math.sin(victim.yaw);
+            const vFwdZ = -Math.cos(victim.yaw);
+            const toVx = victim.x - shooter.x;
+            const toVz = victim.z - shooter.z;
+            const toLen = Math.max(0.001, Math.hypot(toVx, toVz));
+            const backDot = (toVx / toLen) * vFwdX + (toVz / toLen) * vFwdZ;
+            if (backDot > 0.45) {
+              dmg = 220;
+            }
           }
           const isHs = hit.hitZone === 'head';
+          if (this.rules.hardcoreMode) {
+            dmg = 999; // Official SF2 Hardcore Variant: 1-hit kill with any weapon!
+          }
           if (this.rules.headshotOnly && !isHs && w.category !== 'melee') {
             dmg = 0; // Headshot-Only rule!
           }
@@ -1061,13 +1082,26 @@ export class GameEngine {
     skinId: SkinId,
     killType: KillType
   ): void {
+    const mode = getModeDef(this.rules.mode);
+    const hadC4 = victim.hasC4;
     victim.alive = false;
     victim.hp = 0;
     victim.hasC4 = false;
     victim.stats.deaths += 1;
     victim.stats.currentStreak = 0;
 
-    const mode = getModeDef(this.rules.mode);
+    // Authentic SF2 Blasting: C4 drops on ground when carrier dies before planting!
+    if (mode.usesBomb && hadC4 && !this.match.bomb.planted) {
+      this.match.bomb.dropped = true;
+      this.match.bomb.dropX = victim.x;
+      this.match.bomb.dropY = victim.y;
+      this.match.bomb.dropZ = victim.z;
+      this.match.bomb.plantingPlayerId = null;
+      this.match.bomb.plantProgress = 0;
+      this.pushSystemChat(`💣 ${victim.name} 陣亡，C4 已掉落於原地！紅隊隊友靠近即可拾取！`);
+      this.showBanner('C4 DROPPED!', 'C4 已掉落！紅隊請前往拾取！', 2200);
+    }
+
     if (mode.allowRespawn) {
       victim.respawnAt = Date.now() + mode.respawnDelayMs;
     }
@@ -1249,12 +1283,17 @@ export class GameEngine {
         }
       }
     } else if (this.killcamUntil > nowMs && this.killcamKillerId) {
-      // Smooth 2.4s Killcam tracking killer!
+      // Smooth 2.4s Killcam tracking killer — press F to skip just like original SF2!
       this.controller.viewmodelPivot.visible = false;
-      const killer = this.players.get(this.killcamKillerId);
-      if (killer) {
-        const target = new THREE.Vector3(killer.x, killer.y + 1.35, killer.z);
-        this.camera.lookAt(target);
+      if (this.controller.keys.has('KeyF')) {
+        this.controller.keys.delete('KeyF');
+        this.killcamUntil = 0;
+      } else {
+        const killer = this.players.get(this.killcamKillerId);
+        if (killer) {
+          const target = new THREE.Vector3(killer.x, killer.y + 1.35, killer.z);
+          this.camera.lookAt(target);
+        }
       }
     } else {
       // Spectate alive teammate or map overview when dead in round mode
@@ -1356,6 +1395,23 @@ export class GameEngine {
       ) {
         this.finishMatch();
       } else {
+        // Authentic SF2 Blasting Halftime Attack/Defense Side Switch!
+        if (
+          mode.usesBomb &&
+          this.rules.blastHalftimeSwap &&
+          !this.match.halftimeSwapped &&
+          this.match.roundNumber >= Math.max(2, this.rules.roundWinTarget - 1)
+        ) {
+          this.match.halftimeSwapped = true;
+          const prevA = this.match.alphaScore;
+          this.match.alphaScore = this.match.bravoScore;
+          this.match.bravoScore = prevA;
+          for (const p of this.players.values()) {
+            p.team = p.team === 'alpha' ? 'bravo' : 'alpha';
+            this.removePlayerRig(p.id);
+          }
+          this.pushSystemChat('⇄ 半場攻守互換！紅藍陣營已交換進攻與防守！');
+        }
         this.startRound();
       }
       return;
@@ -1506,13 +1562,13 @@ export class GameEngine {
       this.stepBlastBomb(dt, nowMs, all);
     }
 
-    // Sudden Death / Climax BGM & Glass Outer-Ring Collapse (Last 20 seconds!)
+    // Sudden Death / Climax BGM & Glass Outer-Ring Collapse (Official SF2 Last 30 seconds!)
     const remSec = Math.max(0, (this.match.phaseEndsAt - nowMs) / 1000);
     if (remSec <= mode.suddenDeathSec && !this.match.suddenDeath) {
       this.match.suddenDeath = true;
       bgm.setTrack('climax');
       if (this.rules.mode === 'glass') {
-        this.showBanner('SUDDEN DEATH!', '最後 20 秒！外圍玻璃逐圈崩塌！', 2800);
+        this.showBanner('SUDDEN DEATH!', `最後 ${mode.suddenDeathSec} 秒！外圍玻璃逐圈崩塌！`, 2800);
         sfx.announce('Sudden death!', true);
       } else {
         this.showBanner('FINAL COUNTDOWN!', '決勝倒數！', 2000);
@@ -1520,7 +1576,7 @@ export class GameEngine {
       this.lastSuddenDeathStepAt = nowMs;
     }
 
-    if (this.match.suddenDeath && this.rules.mode === 'glass' && nowMs - this.lastSuddenDeathStepAt >= 3600) {
+    if (this.match.suddenDeath && this.rules.mode === 'glass' && nowMs - this.lastSuddenDeathStepAt >= 5800) {
       this.lastSuddenDeathStepAt = nowMs;
       const ring = this.match.suddenDeathRing;
       if (ring < 4) {
@@ -1701,8 +1757,25 @@ export class GameEngine {
     const bomb = this.match.bomb;
     const sites = this.currentMap.bombSites ?? [];
 
+    // 1) Dropped C4 Recovery: alive Alpha teammates walking over dropped C4 automatically pick it up!
+    if (bomb.dropped && !bomb.planted) {
+      for (const p of all) {
+        if (!p.alive || p.team !== 'alpha') continue;
+        if (Math.hypot(p.x - bomb.dropX, p.y - bomb.dropY, p.z - bomb.dropZ) <= 1.85) {
+          p.hasC4 = true;
+          bomb.dropped = false;
+          this.pushSystemChat(`💣 ${p.name} 拾取了掉落的 C4！`);
+          if (p.id === this.net.localPlayerId) {
+            sfx.playMysteryPickup();
+            this.onToast?.('💣 已拾取 C4！前往 A / B 點按住 E 安裝！', 'gold');
+          }
+          break;
+        }
+      }
+    }
+
     if (!bomb.planted) {
-      // Check if Red C4 carrier is inside A or B and holding E (3.0s plant)
+      // Check if Red C4 carrier is inside A or B and holding E (official 3.0s plant)
       let plantingNow: PlayerState | null = null;
       let activeSite: 'A' | 'B' | null = null;
       for (const p of all) {
@@ -1718,23 +1791,27 @@ export class GameEngine {
         }
       }
       if (plantingNow && activeSite) {
+        // Authentic SF2: stationary while planting C4
+        plantingNow.vx = 0;
+        plantingNow.vz = 0;
         bomb.plantingPlayerId = plantingNow.id;
         bomb.plantProgress = Math.min(1, bomb.plantProgress + dt / 3.0);
         if (bomb.plantProgress >= 1) {
           bomb.planted = true;
+          bomb.dropped = false;
           bomb.site = activeSite;
           bomb.x = plantingNow.x;
           bomb.y = plantingNow.y;
           bomb.z = plantingNow.z;
           bomb.plantTime = nowMs;
-          bomb.explodeAt = nowMs + 35000;
+          bomb.explodeAt = nowMs + 30000; // Official SF2 Blasting: 30 seconds bomb timer!
           bomb.planterId = plantingNow.id;
           bomb.plantingPlayerId = null;
           bomb.plantProgress = 0;
           plantingNow.hasC4 = false;
           plantingNow.stats.plants += 1;
           sfx.announce('Bomb has been planted!', true);
-          this.showBanner(`C4 已安裝於 ${activeSite} 點！`, '35 秒後引爆！藍隊請按住 E 拆除！', 3000);
+          this.showBanner(`C4 已安裝於 ${activeSite} 點！`, '30 秒後引爆！藍隊請按住 E 拆除（7 秒）！', 3000);
           this.net.broadcast({ type: 'sfx_event', kind: 'c4_plant', x: bomb.x, y: bomb.y, z: bomb.z, extra: activeSite });
         }
       } else {
@@ -1753,7 +1830,7 @@ export class GameEngine {
         bgm.setTrack('climax');
       }
 
-      // Check Blue defender holding E near C4 (4.0s defuse!)
+      // Check Blue defender holding E near C4 (Official SF2 Blasting: 7.0s defuse timer!)
       let defuser: PlayerState | null = null;
       for (const p of all) {
         if (!p.alive || p.team !== 'bravo') continue;
@@ -1765,8 +1842,10 @@ export class GameEngine {
       }
 
       if (defuser) {
+        defuser.vx = 0;
+        defuser.vz = 0;
         bomb.defusingPlayerId = defuser.id;
-        bomb.defuseProgress = Math.min(1, bomb.defuseProgress + dt / 4.0);
+        bomb.defuseProgress = Math.min(1, bomb.defuseProgress + dt / 7.0);
         if (bomb.defuseProgress >= 1) {
           bomb.defused = true;
           bomb.defusingPlayerId = null;

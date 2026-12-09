@@ -246,7 +246,11 @@ export function updateBotAI(
 
   // Blast Mode objective priority!
   if (rules.mode === 'blast' && map.bombSites && map.bombSites.length > 0) {
-    if (bot.team === 'alpha' && bot.hasC4 && !bomb.planted) {
+    if (bot.team === 'alpha' && bomb.dropped && !bomb.planted) {
+      // Rush to pick up dropped C4!
+      goalX = bomb.dropX;
+      goalZ = bomb.dropZ;
+    } else if (bot.team === 'alpha' && bot.hasC4 && !bomb.planted) {
       const site = map.bombSites[brain.targetSiteIdx % map.bombSites.length];
       goalX = site.x;
       goalZ = site.z;
