@@ -26,6 +26,15 @@ export class LocalPlayerController {
   public mouseDownRight = false;
   public pointerLocked = false;
   public controlsSuspended = false;
+  public isTouchDevice =
+    typeof window !== 'undefined' &&
+    ('ontouchstart' in window || navigator.maxTouchPoints > 0) &&
+    window.matchMedia?.('(pointer: coarse)').matches !== false;
+  public touchPauseMenuOpen = false;
+  public touchMoveX = 0; // -1..1
+  public touchMoveY = 0; // -1..1 (positive = forward)
+  public touchCrouch = false;
+  public touchJumpQueued = false;
 
   // Feel & Animation state
   public yaw = 0;
@@ -179,6 +188,31 @@ export class LocalPlayerController {
   private rightClickJustPressed = false;
   private handleRightClickDown(): void {
     this.rightClickJustPressed = true;
+  }
+
+  public applyTouchLook(dx: number, dy: number): void {
+    if (this.controlsSuspended) return;
+    const sens = this.currentSens * 1.45;
+    const rx = dx * 0.0032 * sens;
+    const ry = dy * 0.0032 * sens;
+    this.yaw -= rx;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - ry, -1.48, 1.48);
+  }
+
+  public triggerTouchScope(): void {
+    this.rightClickJustPressed = true;
+  }
+
+  public triggerTouchReload(): void {
+    this.keys.add('KeyR');
+  }
+
+  public triggerTouchQuickSwitch(): void {
+    this.keys.add('KeyQ');
+  }
+
+  public triggerTouchJump(): void {
+    this.touchJumpQueued = true;
   }
 
   public syncViewmodel(weaponId: WeaponId, skinId: SkinId, characterId: CharacterId): void {
@@ -338,8 +372,12 @@ export class LocalPlayerController {
     }
 
     // Cancel scope while sprinting or reloading
-    const wantCrouch = this.keys.has('ControlLeft') || this.keys.has('ControlRight') || this.keys.has('KeyC');
-    const wantSprint = this.keys.has('ShiftLeft') && this.keys.has('KeyW') && !wantCrouch && !this.isScoped;
+    const wantCrouch =
+      this.touchCrouch || this.keys.has('ControlLeft') || this.keys.has('ControlRight') || this.keys.has('KeyC');
+    const wantSprint =
+      (this.keys.has('ShiftLeft') && this.keys.has('KeyW') || this.touchMoveY > 0.82) &&
+      !wantCrouch &&
+      !this.isScoped;
     player.crouching = wantCrouch;
     player.sprinting = wantSprint && isPlaying && player.alive;
     player.scoped = this.isScoped;
@@ -352,10 +390,12 @@ export class LocalPlayerController {
       if (this.keys.has('KeyS')) fwd -= 1;
       if (this.keys.has('KeyD')) strafe += 1;
       if (this.keys.has('KeyA')) strafe -= 1;
+      if (Math.abs(this.touchMoveY) > 0.08) fwd += this.touchMoveY;
+      if (Math.abs(this.touchMoveX) > 0.08) strafe += this.touchMoveX;
     }
 
     const len = Math.hypot(fwd, strafe);
-    if (len > 0) {
+    if (len > 1) {
       fwd /= len;
       strafe /= len;
     }
@@ -374,7 +414,9 @@ export class LocalPlayerController {
     player.vx = THREE.MathUtils.lerp(player.vx, wishVx, Math.min(1, accel * dt));
     player.vz = THREE.MathUtils.lerp(player.vz, wishVz, Math.min(1, accel * dt));
 
-    const jumpRequested = isPlaying && player.alive && !this.controlsSuspended && this.keys.has('Space');
+    const jumpRequested =
+      isPlaying && player.alive && !this.controlsSuspended && (this.keys.has('Space') || this.touchJumpQueued);
+    this.touchJumpQueued = false;
     if (jumpRequested && player.grounded) {
       player.vy = 8.4 * Math.sqrt(Math.max(0.4, rules.gravityMult));
       player.grounded = false;

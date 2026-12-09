@@ -149,9 +149,26 @@ export class HudUI {
 
       <div class="hud-scoreboard-modal hidden" id="hud-scoreboard-modal"></div>
 
+      <div class="hud-touch-controls hidden" id="hud-touch-controls">
+        <div class="touch-look-zone" id="touch-look-zone"></div>
+        <button class="touch-menu-btn" id="touch-btn-menu">☰ 選單</button>
+        <div class="touch-joystick-base" id="touch-joy-base">
+          <div class="touch-joystick-knob" id="touch-joy-knob"></div>
+        </div>
+        <div class="touch-action-pad">
+          <button class="t-btn t-fire" id="touch-btn-fire">開火</button>
+          <button class="t-btn t-scope" id="touch-btn-scope">開鏡</button>
+          <button class="t-btn t-jump" id="touch-btn-jump">跳躍</button>
+          <button class="t-btn t-reload" id="touch-btn-reload">換彈</button>
+          <button class="t-btn t-q" id="touch-btn-q">Q切</button>
+          <button class="t-btn t-crouch" id="touch-btn-crouch">蹲</button>
+          <button class="t-btn t-e" id="touch-btn-e">C4</button>
+        </div>
+      </div>
+
       <div class="hud-resume-overlay hidden" id="hud-resume-overlay">
         <div class="resume-box">
-          <div class="resume-title">點擊畫面鎖定準心繼續作戰</div>
+          <div class="resume-title" id="hud-resume-title">點擊畫面鎖定準心繼續作戰</div>
           <div class="resume-actions">
             <button id="hud-btn-resume" class="btn-primary">繼續作戰</button>
             <button id="hud-btn-open-admin" class="btn-secondary">房主控台 (P)</button>
@@ -164,6 +181,8 @@ export class HudUI {
 
     this.radarCanvas = this.root.querySelector('#hud-radar') as HTMLCanvasElement;
     this.radarCtx = this.radarCanvas.getContext('2d')!;
+
+    this.bindTouchControls();
 
     const chatForm = this.root.querySelector('#hud-chat-form') as HTMLFormElement;
     const chatInput = this.root.querySelector('#hud-chat-input') as HTMLInputElement;
@@ -183,16 +202,161 @@ export class HudUI {
     });
   }
 
+  private bindTouchControls(): void {
+    const ctrl = this.engine.controller;
+    const touchRoot = this.root.querySelector('#hud-touch-controls') as HTMLElement;
+    if (ctrl.isTouchDevice) {
+      touchRoot.classList.remove('hidden');
+    }
+
+    // Virtual Left Joystick
+    const joyBase = this.root.querySelector('#touch-joy-base') as HTMLElement;
+    const joyKnob = this.root.querySelector('#touch-joy-knob') as HTMLElement;
+    let joyTouchId: number | null = null;
+    const maxR = 40;
+
+    const updateJoy = (t: Touch) => {
+      const rect = joyBase.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = t.clientX - cx;
+      let dy = t.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      ctrl.touchMoveX = dx / maxR;
+      ctrl.touchMoveY = -dy / maxR;
+    };
+
+    joyBase.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (joyTouchId === null && e.changedTouches.length > 0) {
+        joyTouchId = e.changedTouches[0].identifier;
+        updateJoy(e.changedTouches[0]);
+      }
+    }, { passive: false });
+
+    joyBase.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          updateJoy(e.changedTouches[i]);
+        }
+      }
+    }, { passive: false });
+
+    const resetJoy = (e: TouchEvent) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          joyTouchId = null;
+          joyKnob.style.transform = 'translate(0px, 0px)';
+          ctrl.touchMoveX = 0;
+          ctrl.touchMoveY = 0;
+        }
+      }
+    };
+    joyBase.addEventListener('touchend', resetJoy);
+    joyBase.addEventListener('touchcancel', resetJoy);
+
+    // Right-Side Touch-Look Zone
+    const lookZone = this.root.querySelector('#touch-look-zone') as HTMLElement;
+    let lookTouchId: number | null = null;
+    let lastLookX = 0;
+    let lastLookY = 0;
+
+    lookZone.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (lookTouchId === null && e.changedTouches.length > 0) {
+        lookTouchId = e.changedTouches[0].identifier;
+        lastLookX = e.changedTouches[0].clientX;
+        lastLookY = e.changedTouches[0].clientY;
+      }
+    }, { passive: false });
+
+    lookZone.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === lookTouchId) {
+          ctrl.applyTouchLook(t.clientX - lastLookX, t.clientY - lastLookY);
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+        }
+      }
+    }, { passive: false });
+
+    const endLook = (e: TouchEvent) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === lookTouchId) {
+          lookTouchId = null;
+        }
+      }
+    };
+    lookZone.addEventListener('touchend', endLook);
+    lookZone.addEventListener('touchcancel', endLook);
+
+    // Action Buttons
+    const fireBtn = this.root.querySelector('#touch-btn-fire') as HTMLElement;
+    fireBtn.addEventListener('touchstart', (e) => { e.preventDefault(); ctrl.mouseDownLeft = true; }, { passive: false });
+    fireBtn.addEventListener('touchend', (e) => { e.preventDefault(); ctrl.mouseDownLeft = false; }, { passive: false });
+    fireBtn.addEventListener('touchcancel', () => { ctrl.mouseDownLeft = false; });
+
+    this.root.querySelector('#touch-btn-scope')?.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      ctrl.triggerTouchScope();
+    }, { passive: false });
+    this.root.querySelector('#touch-btn-jump')?.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      ctrl.triggerTouchJump();
+    }, { passive: false });
+    this.root.querySelector('#touch-btn-reload')?.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      ctrl.triggerTouchReload();
+    }, { passive: false });
+    this.root.querySelector('#touch-btn-q')?.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      ctrl.triggerTouchQuickSwitch();
+    }, { passive: false });
+    this.root.querySelector('#touch-btn-crouch')?.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      ctrl.touchCrouch = !ctrl.touchCrouch;
+      (e.currentTarget as HTMLElement).classList.toggle('active', ctrl.touchCrouch);
+    }, { passive: false });
+
+    const eBtn = this.root.querySelector('#touch-btn-e') as HTMLElement;
+    eBtn.addEventListener('touchstart', (e) => { e.preventDefault(); ctrl.keys.add('KeyE'); }, { passive: false });
+    eBtn.addEventListener('touchend', (e) => { e.preventDefault(); ctrl.keys.delete('KeyE'); }, { passive: false });
+
+    this.root.querySelector('#touch-btn-menu')?.addEventListener('click', () => {
+      ctrl.touchPauseMenuOpen = !ctrl.touchPauseMenuOpen;
+    });
+  }
+
   public bindResumeButtons(handlers: {
     onResume: () => void;
     onAdmin: () => void;
     onSettings: () => void;
     onBackLobby: () => void;
   }): void {
-    this.root.querySelector('#hud-btn-resume')?.addEventListener('click', handlers.onResume);
-    this.root.querySelector('#hud-btn-open-admin')?.addEventListener('click', handlers.onAdmin);
-    this.root.querySelector('#hud-btn-open-settings')?.addEventListener('click', handlers.onSettings);
-    this.root.querySelector('#hud-btn-back-lobby')?.addEventListener('click', handlers.onBackLobby);
+    this.root.querySelector('#hud-btn-resume')?.addEventListener('click', () => {
+      this.engine.controller.touchPauseMenuOpen = false;
+      handlers.onResume();
+    });
+    this.root.querySelector('#hud-btn-open-admin')?.addEventListener('click', () => {
+      this.engine.controller.touchPauseMenuOpen = false;
+      handlers.onAdmin();
+    });
+    this.root.querySelector('#hud-btn-open-settings')?.addEventListener('click', () => {
+      this.engine.controller.touchPauseMenuOpen = false;
+      handlers.onSettings();
+    });
+    this.root.querySelector('#hud-btn-back-lobby')?.addEventListener('click', () => {
+      this.engine.controller.touchPauseMenuOpen = false;
+      handlers.onBackLobby();
+    });
   }
 
   public show(): void {
@@ -256,13 +420,20 @@ export class HudUI {
     const now = Date.now();
     const perfNow = performance.now();
 
-    // Pointer lock resume overlay
-    const resumeOverlay = this.root.querySelector('#hud-resume-overlay')!;
-    const showResume =
-      !eng.controller.pointerLocked &&
-      !anyModalOpen &&
-      !this.chatOpen &&
-      (eng.match.phase === 'playing' || eng.match.phase === 'countdown' || eng.match.phase === 'round_end');
+    // Pointer lock resume overlay (on touch devices, only show when user taps ☰ 選單!)
+    const resumeOverlay = this.root.querySelector('#hud-resume-overlay') as HTMLElement;
+    const resumeTitle = this.root.querySelector('#hud-resume-title') as HTMLElement;
+    const inActiveMatch =
+      eng.match.phase === 'playing' || eng.match.phase === 'countdown' || eng.match.phase === 'round_end';
+    const needsLockOverlay = eng.controller.isTouchDevice
+      ? eng.controller.touchPauseMenuOpen
+      : !eng.controller.pointerLocked;
+    if (resumeTitle) {
+      resumeTitle.textContent = eng.controller.isTouchDevice
+        ? '戰術選單（觸控模式已啟用）'
+        : '點擊畫面鎖定準心繼續作戰';
+    }
+    const showResume = needsLockOverlay && !anyModalOpen && !this.chatOpen && inActiveMatch;
     resumeOverlay.classList.toggle('hidden', !showResume);
 
     // Scores & Timer

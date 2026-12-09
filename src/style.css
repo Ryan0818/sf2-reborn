@@ -1879,14 +1879,132 @@ button:disabled {
 .toast-gold { border-color: var(--amber); color: var(--amber-bright); }
 .toast-danger { border-color: var(--alpha-red); color: #fca5a5; }
 
+/* ==================== MOBILE TOUCH CONTROLS & RESPONSIVE HUD ==================== */
+.hud-touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+.touch-look-zone {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 56%;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touch-menu-btn {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 15;
+  pointer-events: auto;
+  background: rgba(11, 17, 26, 0.88);
+  border: 1px solid var(--amber);
+  color: var(--amber-bright);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 10px;
+  border-radius: 4px;
+}
+.touch-joystick-base {
+  position: fixed;
+  left: 20px;
+  bottom: 92px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: rgba(15, 23, 36, 0.45);
+  border: 2px solid rgba(56, 189, 248, 0.55);
+  pointer-events: auto;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.touch-joystick-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.78);
+  border: 2px solid #fff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+}
+.touch-action-pad {
+  position: fixed;
+  right: 14px;
+  bottom: 92px;
+  display: grid;
+  grid-template-columns: repeat(3, 52px);
+  gap: 8px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.t-btn {
+  width: 52px;
+  height: 44px;
+  border-radius: 8px;
+  background: rgba(15, 23, 36, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.t-btn.t-fire {
+  grid-column: span 2;
+  background: rgba(239, 68, 68, 0.78);
+  border-color: #fca5a5;
+  font-size: 14px;
+}
+.t-btn.t-scope {
+  background: rgba(14, 165, 233, 0.75);
+  border-color: #7dd3fc;
+}
+.t-btn.active {
+  background: rgba(245, 166, 35, 0.85);
+  color: #090d14;
+}
+
 /* Responsive adjustments */
 @media (max-width: 1120px) {
   .lobby-main { grid-template-columns: 270px 1fr 270px; }
   .armory-body { grid-template-columns: 330px 1fr; }
 }
 @media (max-width: 880px) {
+  .lobby-header { flex-direction: column; align-items: stretch; gap: 10px; padding: 10px 12px; }
+  .header-profile { flex-wrap: wrap; justify-content: flex-start; }
   .lobby-main { grid-template-columns: 1fr; overflow-y: auto; }
   .armory-body { grid-template-columns: 1fr; overflow-y: auto; }
   .admin-grid { grid-template-columns: 1fr; }
   .mvp-body { grid-template-columns: 1fr; }
 }
+@media (max-width: 768px), (pointer: coarse) {
+  .hud-controls-hint { display: none; }
+  .hud-top-left { top: 8px; left: 8px; gap: 4px; }
+  .radar-wrap { width: 82px; height: 82px; }
+  .radar-wrap canvas { width: 82px; height: 82px; }
+  .radar-label { font-size: 8.5px; bottom: 2px; }
+  .hud-telemetry { font-size: 10px; padding: 2px 6px; gap: 5px; }
+  .hud-top-center { top: 8px; }
+  .sb-team { padding: 4px 8px; gap: 5px; }
+  .sb-label { font-size: 9px; }
+  .sb-score { font-size: 18px; }
+  .sb-mid { padding: 2px 8px; }
+  .sb-mode { font-size: 9px; }
+  .sb-timer { font-size: 14px; }
+  .hud-top-right { top: 48px; right: 8px; }
+  .kf-row { font-size: 10px; padding: 3px 6px; }
+  .hud-bottom-left { bottom: 8px; left: 8px; }
+  .hud-hp-card { min-width: 145px; padding: 6px 10px; }
+  .hp-char-name { font-size: 10px; }
+  .hp-val { font-size: 20px; min-width: 36px; }
+  .hud-bottom-right { bottom: 8px; right: 8px; }
+  .hud-weapon-card { min-width: 165px; padding: 6px 10px; }
+  .wp-header { font-size: 10.5px; }
+  .wp-mag { font-size: 22px; }
+  .wp-res { font-size: 14px; }
+  .hud-killcam-card { min-width: 90vw; padding: 8px 12px; bottom: 72px; }
+}
+
