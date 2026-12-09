@@ -167,7 +167,7 @@ export function stepPlayerPhysics(
         if (!bestTile || tileTop > bestTile.y) {
           bestTile = tile;
         }
-      } else if (player.vy > 0 && player.vy <= 14 && prevY + height <= tileBot + 0.25 && player.y + height >= tileBot) {
+      } else if (player.vy > 0 && prevY + height <= tileBot + 0.25 && player.y + height >= tileBot) {
         player.y = tileBot - height;
         player.vy = 0;
       }
